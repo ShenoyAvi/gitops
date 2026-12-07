@@ -63,6 +63,22 @@ pipeline {
                 '''
             }
         }
+
+        stage('Go Tests') {
+            steps {
+                echo 'Running Go application tests'
+                sh '''
+                    echo "Go version:"
+                    go version
+
+                    echo "Downloading Go dependencies:"
+                    go mod download
+
+                    echo "Running test suite:"
+                    go test -v ./...
+                '''
+            }
+        }
     }
 
     post {
