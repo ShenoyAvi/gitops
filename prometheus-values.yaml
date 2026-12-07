@@ -10,6 +10,14 @@ prometheus-node-exporter:
 prometheus-pushgateway:
   enabled: false
 
+extraScrapeConfigs: |
+  - job_name: 'go-backend'
+    scrape_interval: 15s
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 'go-backend.argocd-lab.svc.cluster.local:80'
+
 server:
   retention: "6h"
 
