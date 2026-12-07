@@ -2,6 +2,12 @@
 pipeline {
     agent any
 
+    environment {
+        APP_NAME = 'go-backend'
+        DOCKER_REPO = 'avinashshenoy5/go-backend'
+        APP_PORT = '8070'
+    }
+
     options {
         timestamps()
         disableConcurrentBuilds()
@@ -9,6 +15,20 @@ pipeline {
     }
 
     stages {
+
+        stage('Environment Details') {
+            steps {
+                echo "Application: ${env.APP_NAME}"
+                echo "Docker repository: ${env.DOCKER_REPO}"
+                echo "Application port: ${env.APP_PORT}"
+
+                sh '''
+                    echo "Build number: $BUILD_NUMBER"
+                    echo "Job name: $JOB_NAME"
+                    echo "Workspace: $WORKSPACE"
+                '''
+            }
+        }
 
         stage('Checkout') {
             steps {
