@@ -1,0 +1,53 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: go-backend
+  labels:
+    app: go-backend
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: go-backend
+
+  template:
+    metadata:
+      labels:
+        app: go-backend
+
+    spec:
+      containers:
+        - name: go-backend
+          image: go-backend:v2
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8070
+              protocol: TCP
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8070
+            initialDelaySeconds: 3
+            periodSeconds: 5
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8070
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
