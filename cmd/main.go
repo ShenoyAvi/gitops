@@ -65,6 +65,11 @@ func newHandler() http.Handler {
 		fmt.Fprintln(w, "OK")
 	})
 
+	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(500 * time.Millisecond)
+		fmt.Fprintln(w, "Slow response")
+	})
+
 	mux.Handle("/metrics", promhttp.HandlerFor(
 		registry,
 		promhttp.HandlerOpts{},
