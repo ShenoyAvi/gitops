@@ -1,0 +1,30 @@
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+
+metadata:
+  name: go-backend
+  namespace: argocd
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/ShenoyAvi/gitops.git
+    targetRevision: main
+    path: go-backend
+
+    helm:
+      releaseName: go-backend
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd-lab
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+
+    syncOptions:
+      - CreateNamespace=true
