@@ -1,0 +1,119 @@
+
+name: Go Backend CI-CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'cmd/**'
+      - 'Dockerfile'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/ci-cd.yaml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: go-backend-cicd
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      # 2. Setup Go
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # 3. Run unit tests
+      - name: Run Go tests
+        run: go test -v ./...
+
+      # 4. Login to Docker Hub
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 5. Setup multi-platform builder
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # 6. Build and push Docker image
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/go-backend:${{ github.sha }}
+
+      # 7. Update Helm values with the new image
+      - name: Update Helm image tag
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("go-backend/values.yaml")
+          content = path.read_text()
+
+          repository = os.environ["DOCKERHUB_USERNAME"] + "/go-backend"
+          image_tag = os.environ["IMAGE_TAG"]
+
+          content, repo_count = re.subn(
+              r"(?m)^(\s*repository:\s*).+$",
+              lambda m: m.group(1) + repository,
+              content,
+              count=1
+          )
+
+          content, tag_count = re.subn(
+              r"(?m)^(\s*tag:\s*).+$",
+              lambda m: m.group(1) + image_tag,
+              content,
+              count=1
+          )
+
+          if repo_count != 1 or tag_count != 1:
+              raise SystemExit("Could not find image repository/tag in values.yaml")
+
+          path.write_text(content)
+          PY
+
+      # 8. Commit updated Helm values
+      - name: Commit deployment configuration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add go-backend/values.yaml
+
+          if git diff --cached --quiet; then
+            echo "No Helm values changes detected"
+          else
+            git commit -m "chore: deploy image ${GITHUB_SHA}"
+            git push origin HEAD:main
+          fi
