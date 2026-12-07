@@ -25,6 +25,8 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
 
+    environment: dev
+
     steps:
       # 1. Checkout repository
       - name: Checkout source
